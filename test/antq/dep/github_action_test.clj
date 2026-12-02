@@ -106,3 +106,44 @@
                      (mapcat #(sut/load-deps (:file %)))
                      (mapv :file)
                      set))))
+
+(t/deftest load-deps-jolt-test
+  (let [deps (->> (sut/load-deps "test/resources/dep/test_github_action_jolt.yml")
+                  (filter #(= "jolt-lang/jolt" (:name %))))]
+    (t/is (= 2 (count deps)))
+    (t/is (match? (m/in-any-order
+                   [{:name "jolt-lang/jolt"
+                     :version "0.8.27"
+                     :type :github-tag
+                     :extra {const.gh-action/type-key "jlt-commons/setup-jolt"}}
+                    {:name "jolt-lang/jolt"
+                     :version "v0.8.25"
+                     :type :github-tag
+                     :extra {const.gh-action/type-key "jlt-commons/setup-jolt"}}])
+                  deps))))
+
+(t/deftest load-deps-jolt-env-test
+  (let [deps (->> (sut/load-deps "test/resources/dep/test_github_action_jolt_env.yml")
+                  (filter #(= "jolt-lang/jolt" (:name %))))]
+    (t/is (= 3 (count deps)))
+    (t/is (match? (m/in-any-order
+                   [{:version "0.8.24"
+                     :extra {const.gh-action/type-key "jolt-env-pin" :env-key "JOLT_VERSION"}}
+                    {:version "v0.8.28"
+                     :extra {const.gh-action/type-key "jolt-env-pin" :env-key "TOOLS_JOLT_VERSION"}}
+                    {:version "0.8.27"
+                     :extra {const.gh-action/type-key "jolt-env-pin" :env-key "JOLT_VERSION"}}])
+                  deps))))
+
+(t/deftest load-deps-non-named-keys-test
+  (let [deps (sut/load-deps "test/resources/dep/test_github_action_odd_keys.yml")]
+    (t/is (empty? (filter #(= "jolt-lang/jolt" (:name %)) deps)))))
+
+(t/deftest load-deps-jolt-env-scoped-test
+  (let [deps (->> (sut/load-deps "test/resources/dep/test_github_action_jolt_env_scoped.yml")
+                  (filter #(= "jolt-lang/jolt" (:name %))))]
+    (t/testing "only env maps count: workflow, job and step level"
+      (t/is (= 2 (count deps)))
+      (t/is (every? #(= "0.8.24" (:version %)) deps)))
+    (t/testing "matrix.include entries and with: maps are not pins"
+      (t/is (every? #(= const.gh-action/jolt-env-pin-type (sut/get-type %)) deps)))))

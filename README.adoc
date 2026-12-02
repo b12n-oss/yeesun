@@ -10,6 +10,9 @@
 
 Point out your outdated dependencies.
 
+yeesun is b12n-oss's fork of https://github.com/clj-commons/antq[antq] for Jolt projects.
+Run it with `clojure -Sdeps '{:deps {io.github.b12n-oss/yeesun {:git/sha "<sha>"}}}' -M -m antq.core`.
+
 {workflow-url}/test.yml[image:{workflow-url}/test.yml/badge.svg[GitHub Actions for test workflow]]
 {workflow-url}/lint.yml[image:{workflow-url}/lint.yml/badge.svg[GitHub Actions for lint workflow]]
 {workflow-url}/dependencies.yml[image:{workflow-url}/dependencies.yml/badge.svg[GitHub Actions for dependencies workflow]]
@@ -207,6 +210,12 @@ You can roll your own, or use the https://github.com/liquidz/antq-action[antq-ac
 
 If you roll your own, use a custom `--error-format` to show findings as GitHub Actions annotations: `--error-format="::error file={{file}}::{{message}}"`
 
+In this fork, a literal `version:` input on a `jlt-commons/setup-jolt` step and a Jolt version pin in a `JOLT_VERSION`-style `env:` entry (also `NAME_JOLT_VERSION`) are detected as `jolt-lang/jolt`.
+An env pin is a literal such as `0.8.24` or `v0.8.24`, or exactly `${{ inputs.X || '0.8.24' }}` or `${{ vars.X || '0.8.24' }}`.
+`env:` maps are read at workflow, job and step level.
+Matrix entries and `with:` inputs are not read, and other `${{ }}` expressions and `latest` are skipped.
+A `v` prefix is kept on upgrade.
+
 === Gradle
 
 `antq` experimentally supports https://gradle.org[Gradle].
@@ -272,6 +281,16 @@ The `--upgrade` option does not support Gradle files.
 [[opt-force]]
 === --force
 Use with <<opt-upgrade>> for a non-interactive upgrade.
+
+[[opt-jolt]]
+=== --jolt
+Use with <<opt-upgrade>> for Jolt projects.
+Only `jolt-lang/jolt` pins (a `jlt-commons/setup-jolt` `version:` input or a `JOLT_VERSION`-style `env:` pin in a GitHub Actions workflow) and tag-pinned git deps (`:git/tag` together with `:git/sha`) in `deps.edn` and `bb.edn` are upgraded.
+Everything else is still reported but never changed: Maven deps, git deps pinned by sha only, GitHub Actions refs and other tool versions.
+The exit code still counts these held-back deps, so `antq` exits with 1 if anything is outdated.
+Without <<opt-upgrade>>, `--jolt` changes nothing.
+
+A Jolt pin that is detected but can't be rewritten in place (a quoted `uses:`, `with:` placed before `uses:`, a flow-style `env: {...}`, a quoted key or a YAML float such as `0.10`) is not counted as upgraded: `antq` logs an error naming the file and leaves the dep in the outdated set.
 
 [[opt-exclude]]
 === --exclude=<artifact-name[@version]> ...

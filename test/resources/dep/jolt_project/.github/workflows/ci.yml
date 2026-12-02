@@ -1,0 +1,12 @@
+name: CI
+on: [push]
+env:
+  JOLT_VERSION: ${{ inputs.jolt-version || '0.8.24' }}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jlt-commons/setup-jolt@v1
+        with:
+          version: "0.8.27"

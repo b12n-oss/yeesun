@@ -10,3 +10,6 @@
 (def setup-cljfmt-name "weavejester/cljfmt")
 (def setup-cljstyle-name "greglook/cljstyle")
 (def setup-zprint-name "zprint/zprint")
+(def jolt-name "jolt-lang/jolt")
+(def setup-jolt-type "jlt-commons/setup-jolt")
+(def jolt-env-pin-type "jolt-env-pin")

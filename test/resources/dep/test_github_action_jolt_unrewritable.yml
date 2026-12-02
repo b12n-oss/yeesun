@@ -1,0 +1,29 @@
+name: unrewritable
+on: [push]
+env: {JOLT_VERSION: 0.8.24}
+jobs:
+  with-before-uses:
+    runs-on: ubuntu-latest
+    steps:
+      - name: jolt
+        with:
+          version: "0.8.22"
+        uses: jlt-commons/setup-jolt@v1
+  quoted-uses:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: 'jlt-commons/setup-jolt@v1'
+        with:
+          version: "0.8.21"
+  quoted-key:
+    runs-on: ubuntu-latest
+    env:
+      "JOLT_VERSION": "0.8.23"
+    steps:
+      - run: echo hi
+  yaml-float:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: jlt-commons/setup-jolt@v1
+        with:
+          version: 0.10

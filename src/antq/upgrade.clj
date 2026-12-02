@@ -1,5 +1,6 @@
 (ns ^:no-doc antq.upgrade
   (:require
+   [antq.constant.github-action :as const.gh-action]
    [antq.dep.github-action :as dep.gh-action]
    [antq.download :as download]
    [antq.log :as log]
@@ -70,9 +71,29 @@
         (assoc dep :latest-version cooldown-version))
     dep))
 
+(defn jolt-upgradable?
+  "True for the deps `--jolt` may change: Jolt pins in GitHub Actions workflows
+  and tagged git deps."
+  [dep]
+  (boolean
+   (case (:project dep)
+     :github-action (and (= const.gh-action/jolt-name (:name dep))
+                         (contains? #{const.gh-action/setup-jolt-type
+                                      const.gh-action/jolt-env-pin-type}
+                                    (dep.gh-action/get-type dep)))
+     :clojure (= :git-tag-and-sha (:type dep))
+     false)))
+
+(defn- duplicate-key
+  "What makes two deps the same occurrence of one pin, for `::duplicate?`."
+  [dep]
+  (select-keys dep [:project :file :name :type :version :latest-version :extra]))
+
 (defn upgrade!
   "Return a map as follows.
-  {true [upgraded-deps] false [non-upgraded deps]}"
+  {true [upgraded-deps] false [non-upgraded deps]}
+  An upgrader gets the dep with `::duplicate? true` when an identical dep was
+  upgraded earlier in this run, so it may find its lines already rewritten."
   [deps options]
   (let [force? (or (:force options) false)
         download? (or (:download options) false)
@@ -86,14 +107,21 @@
       ;; print a blank line before prompting user
       (println ""))
 
-    (let [upgrade-result (group-by
+    (let [upgraded (volatile! #{})
+          upgrade-result (group-by
                           (fn [dep]
-                            (if (confirm dep force?)
-                              (if-let [upgraded-content (upgrader dep)]
-                                (do (report/upgraded-dep dep options)
-                                    (spit (:file dep) upgraded-content)
-                                    true)
-                                false)
+                            (if (and (or (not (:jolt options))
+                                         (jolt-upgradable? dep))
+                                     (confirm dep force?))
+                              (let [k (duplicate-key dep)
+                                    dep' (cond-> dep
+                                           (contains? @upgraded k) (assoc ::duplicate? true))]
+                                (if-let [upgraded-content (upgrader dep')]
+                                  (do (report/upgraded-dep dep options)
+                                      (spit (:file dep) upgraded-content)
+                                      (vswap! upgraded conj k)
+                                      true)
+                                  false))
                               false))
                           version-checked-deps)]
       (when download?

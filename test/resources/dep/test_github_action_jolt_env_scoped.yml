@@ -1,0 +1,30 @@
+name: scoped
+on: [push]
+env:
+  JOLT_VERSION: "0.8.24"
+jobs:
+  matrix-first:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - JOLT_VERSION: "0.8.24"
+          - JOLT_VERSION: "0.8.32"
+    steps:
+      - run: echo hi
+  matrix-second:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            JOLT_VERSION: "0.8.24"
+          - os: macos-latest
+            JOLT_VERSION: "0.8.32"
+    steps:
+      - uses: some/reusable@v1
+        with:
+          JOLT_VERSION: "0.8.24"
+      - run: echo hi
+        env:
+          JOLT_VERSION: "0.8.24"

@@ -1,0 +1,23 @@
+name: dummy
+on:
+  workflow_dispatch:
+    inputs:
+      jolt-version:
+        type: string
+env:
+  JOLT_VERSION: ${{ inputs.jolt-version || '0.8.24' }} # was 0.8.24 before
+  TOOLS_JOLT_VERSION: ${{ vars.TOOLS_JOLT_VERSION || 'v0.8.28' }}
+  OTHER_VERSION: "0.8.24"
+jobs:
+  computed:
+    runs-on: ubuntu-latest
+    env:
+      JOLT_VERSION: ${{ needs.jolt-version.outputs.version }}
+    steps:
+      - run: echo hi
+  plain:
+    runs-on: ubuntu-latest
+    env:
+      JOLT_VERSION: "0.8.27"
+    steps:
+      - run: echo hi

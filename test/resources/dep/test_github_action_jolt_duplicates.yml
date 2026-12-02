@@ -1,0 +1,21 @@
+name: duplicates
+on: [push]
+env:
+  JOLT_VERSION: "0.8.24"
+jobs:
+  one:
+    runs-on: ubuntu-latest
+    env:
+      JOLT_VERSION: "0.8.24"
+    steps:
+      - uses: jlt-commons/setup-jolt@v1
+        with:
+          version: "0.8.27"
+  two:
+    runs-on: ubuntu-latest
+    env:
+      JOLT_VERSION: "0.8.24"
+    steps:
+      - uses: jlt-commons/setup-jolt@v1
+        with:
+          version: "0.8.27"

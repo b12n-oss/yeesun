@@ -180,6 +180,10 @@
    {:coerce boolean
     :desc "Use with upgrade for non-interactive upgrade"}
 
+   :jolt
+   {:coerce boolean
+    :desc "Jolt projects: with --upgrade, change only jolt-lang/jolt pins and tagged git deps; report the rest"}
+
    :download
    {:coerce boolean
     :desc "Download updated dependencies"}
@@ -357,7 +361,7 @@
        "\n"
        (format-opts {:spec cli-options :opts opts
                      ;; match order from README, exclude deprecated and undocumented options
-                     :order [:upgrade :force :exclude
+                     :order [:upgrade :force :jolt :exclude
                              :directory :exclude-cwd :file
                              :focus :skip
                              :error-format :reporter :no-progress :no-color :download :ignore-locals

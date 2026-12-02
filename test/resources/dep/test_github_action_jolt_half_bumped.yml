@@ -1,0 +1,10 @@
+name: half-bumped
+on: [push]
+env: {JOLT_VERSION: 0.8.24}
+jobs:
+  one:
+    runs-on: ubuntu-latest
+    env:
+      JOLT_VERSION: "0.8.32"
+    steps:
+      - run: echo hi

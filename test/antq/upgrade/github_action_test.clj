@@ -252,6 +252,30 @@
      (t/is (not (str/includes? first-pass "0.8.24")))
      (spit temp-file first-pass)
      (t/testing "a later duplicate finds the line already holding the new pin: success, not a no-op failure"
-       (let [{:keys [ret logged]} (h/with-log-capture (upgrade/upgrader dep))]
+       (let [{:keys [ret logged]} (h/with-log-capture (upgrade/upgrader (assoc dep ::upgrade/duplicate? true)))]
          (t/is (= first-pass ret))
          (t/is (empty? logged)))))))
+
+(t/deftest upgrade!-duplicate-deps-test
+  (h/with-temp-file
+   [temp-file (slurp (io/resource "dep/test_github_action_jolt_duplicates.yml"))]
+   (let [dep (assoc (resource-dep "dep/test_github_action_jolt_duplicates.yml" "0.8.24"
+                                  const.gh-action/jolt-env-pin-type {:env-key "JOLT_VERSION"})
+                    :file temp-file)
+         {:keys [ret logged]} (h/with-log-capture (upgrade/upgrade! [dep dep dep] {:force true}))]
+     (t/testing "every occurrence of one pin counts as upgraded once the first pass rewrote them all"
+       (t/is (= 3 (count (get ret true))))
+       (t/is (empty? (get ret false)))
+       (t/is (not-any? #(= :error (:level %)) logged)))
+     (t/is (not (str/includes? (slurp temp-file) "0.8.24"))))))
+
+(t/deftest upgrade-half-bumped-not-a-duplicate-test
+  (let [path "dep/test_github_action_jolt_half_bumped.yml"
+        original (slurp (io/resource path))
+        dep (resource-dep path "0.8.24" const.gh-action/jolt-env-pin-type {:env-key "JOLT_VERSION"})]
+    (t/testing "a block line already at the new pin does not hide the flow-style pin left at the old one"
+      (let [{:keys [ret logged]} (h/with-log-capture (upgrade/upgrader dep))]
+        (t/is (nil? ret))
+        (t/is (= [:error] (map :level logged)))
+        (t/is (str/includes? (:msg (first logged)) "'0.8.24'"))))
+    (t/is (= original (slurp (io/resource path))))))

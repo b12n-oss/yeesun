@@ -84,9 +84,16 @@
      :clojure (= :git-tag-and-sha (:type dep))
      false)))
 
+(defn- duplicate-key
+  "What makes two deps the same occurrence of one pin, for `::duplicate?`."
+  [dep]
+  (select-keys dep [:project :file :name :type :version :latest-version :extra]))
+
 (defn upgrade!
   "Return a map as follows.
-  {true [upgraded-deps] false [non-upgraded deps]}"
+  {true [upgraded-deps] false [non-upgraded deps]}
+  An upgrader gets the dep with `::duplicate? true` when an identical dep was
+  upgraded earlier in this run, so it may find its lines already rewritten."
   [deps options]
   (let [force? (or (:force options) false)
         download? (or (:download options) false)
@@ -100,16 +107,21 @@
       ;; print a blank line before prompting user
       (println ""))
 
-    (let [upgrade-result (group-by
+    (let [upgraded (volatile! #{})
+          upgrade-result (group-by
                           (fn [dep]
                             (if (and (or (not (:jolt options))
                                          (jolt-upgradable? dep))
                                      (confirm dep force?))
-                              (if-let [upgraded-content (upgrader dep)]
-                                (do (report/upgraded-dep dep options)
-                                    (spit (:file dep) upgraded-content)
-                                    true)
-                                false)
+                              (let [k (duplicate-key dep)
+                                    dep' (cond-> dep
+                                           (contains? @upgraded k) (assoc ::duplicate? true))]
+                                (if-let [upgraded-content (upgrader dep')]
+                                  (do (report/upgraded-dep dep options)
+                                      (spit (:file dep) upgraded-content)
+                                      (vswap! upgraded conj k)
+                                      true)
+                                  false))
                               false))
                           version-checked-deps)]
       (when download?

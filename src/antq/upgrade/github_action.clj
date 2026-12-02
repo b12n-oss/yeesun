@@ -130,8 +130,10 @@
 (defn- rewrite-jolt-pins
   "Rewrites `current` to `new-pin` on every line found by `find-re` that passes `pin-line?`.
   Returns the root loc, or nil after logging an error when no line was rewritten.
-  When no line holds `current` but a matching line already holds `new-pin`, an earlier
-  duplicate dep's pass did the rewrite, so that counts as done."
+  When no line holds `current` but a matching line already holds `new-pin`, that counts
+  as done only for a duplicate dep (`::upgrade/duplicate?`), whose earlier identical dep
+  did the rewrite. Otherwise a line already at `new-pin` says nothing about the pin
+  this dep was detected from."
   [loc dep find-re pin-line?]
   (let [current (:version dep)
         new-pin (u.jolt-pin/format-pin current (:latest-version dep))
@@ -153,7 +155,7 @@
                             :always
                             (ri.zip/next))))
                  (ri.zip/move-to-root loc)))]
-    (if (or @rewritten? @already-done?)
+    (if (or @rewritten? (and @already-done? (::upgrade/duplicate? dep)))
       root
       (log/error (format "%s: Could not rewrite the pin '%s' in %s. The form is not supported, so update it by hand."
                          (:name dep) current (:file dep))))))

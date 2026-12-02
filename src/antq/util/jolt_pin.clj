@@ -18,22 +18,33 @@
       (str "v" bare)
       bare)))
 
+(defn- literal-matcher
+  "Matcher for the first standalone occurrence of `literal` after the first `:` in `line`.
+  Returns [head tail matcher] or nil when the line has no colon."
+  [line literal]
+  (when-let [colon (str/index-of line ":")]
+    (let [tail (subs line (inc colon))
+          re (re-pattern (str "(?<![\\w.])" (Pattern/quote literal) "(?![\\w.])"))]
+      [(subs line 0 (inc colon)) tail (re-matcher re tail)])))
+
+(defn contains-literal?
+  "True when `line` holds `literal` as a standalone token after its first `:`."
+  [line literal]
+  (if-let [[_ _ m] (literal-matcher line literal)]
+    (.find ^java.util.regex.Matcher m)
+    false))
+
 (defn replace-literal
   "Replaces the first standalone occurrence of `current` after the first `:` in `line`."
   [line current new]
-  (let [colon (str/index-of line ":")]
-    (if-not colon
-      line
-      (let [head (subs line 0 (inc colon))
-            tail (subs line (inc colon))
-            re (re-pattern (str "(?<![\\w.])" (Pattern/quote current) "(?![\\w.])"))
-            m (re-matcher re tail)]
-        (if (.find m)
-          (str head
-               (subs tail 0 (.start m))
-               new
-               (subs tail (.end m)))
-          line)))))
+  (if-let [[head tail m] (literal-matcher line current)]
+    (if (.find ^java.util.regex.Matcher m)
+      (str head
+           (subs tail 0 (.start ^java.util.regex.Matcher m))
+           new
+           (subs tail (.end ^java.util.regex.Matcher m)))
+      line)
+    line))
 
 (defn env-value->literal
   "Returns the version literal of a workflow env value, or nil.

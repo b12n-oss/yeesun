@@ -1,6 +1,7 @@
 (ns antq.upgrade-test
   (:require
    [antq.constant.github-action :as const.gh-action]
+   [antq.dep.github-action :as dep.gha]
    [antq.record :as r]
    [antq.report :as report]
    [antq.test-helper :as h]
@@ -169,3 +170,44 @@
         (let [result (sut/upgrade! [java-dep tagged-git-dep] {:force true :reporter "edn"})]
           (t/is (= #{"java-dep" "tagged-git-dep"} (names result true)))
           (t/is (= #{} (names result false))))))))
+
+(defn- jolt-fixture-deps
+  [file-path content]
+  (->> (dep.gha/extract-deps file-path content)
+       (filter #(= "jolt-lang/jolt" (:name %)))
+       (map #(assoc % :latest-version "v0.8.32"))))
+
+(t/deftest upgrade-duplicate-jolt-pins-test
+  (let [content (slurp (io/resource "dep/test_github_action_jolt_duplicates.yml"))]
+    (h/with-temp-file
+     [temp-file content]
+     (let [deps (jolt-fixture-deps (str temp-file) content)
+           {:keys [ret logged]} (h/with-log-capture
+                                 (h/with-output-captured
+                                  (sut/upgrade! deps {:force true :reporter "edn"})))
+           result (:ret ret)]
+       (t/is (= 5 (count deps)))
+       (t/testing "every occurrence counts as upgraded, none as a no-op failure"
+         (t/is (= 5 (count (get result true))))
+         (t/is (empty? (get result false)))
+         (t/is (empty? (filter #(= :error (:level %)) logged))))
+       (t/is (= (-> content
+                    (str/replace "\"0.8.24\"" "\"0.8.32\"")
+                    (str/replace "\"0.8.27\"" "\"0.8.32\""))
+                (slurp temp-file)))))))
+
+(t/deftest upgrade-unrewritable-jolt-pins-not-claimed-test
+  (let [content (slurp (io/resource "dep/test_github_action_jolt_unrewritable.yml"))]
+    (h/with-temp-file
+     [temp-file content]
+     (let [deps (jolt-fixture-deps (str temp-file) content)
+           {:keys [ret logged]} (h/with-log-capture
+                                 (h/with-output-captured
+                                  (sut/upgrade! deps {:force true :reporter "edn"})))
+           result (:ret ret)]
+       (t/is (= 5 (count deps)))
+       (t/is (empty? (get result true)))
+       (t/is (= 5 (count (get result false))))
+       (t/is (= 5 (count (filter #(= :error (:level %)) logged))))
+       (t/is (= content (slurp temp-file)))
+       (t/is (not (str/includes? (str (:out ret)) "Upgraded")))))))

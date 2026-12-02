@@ -34,3 +34,11 @@
     nil "${{ github.x == 'a' && '0.8.2' || '0.8.24' }}"
     nil "latest"
     nil nil))
+
+(t/deftest contains-literal?-test
+  (t/are [expected line literal] (= expected (sut/contains-literal? line literal))
+    true "version: \"0.8.27\"" "0.8.27"
+    true "JOLT_VERSION: ${{ vars.X || 'v0.8.28' }}" "v0.8.28"
+    false "version: 0.10" "0.1"
+    false "java-version: 0.8.27.1" "0.8.27"
+    false "no colon 0.8.27" "0.8.27"))

@@ -119,35 +119,53 @@
   (when-let [uses-loc (ri.zip/find-previous-string loc #(re-seq #"uses\s*:" %))]
     ((action? const.gh-action/setup-jolt-type) (first (zip/node uses-loc)))))
 
+;; True only when the direct parent line of `loc` is an `env:` line, so that matrix
+;; entries, `with:` maps and the like are never rewritten.
+(defn- env-child?
+  [loc]
+  (let [parent-line (some-> loc zip/up zip/up zip/up zip/node first)]
+    (and (string? parent-line)
+         (some? (re-seq #"^\s*env\s*:\s*(?:#.*)?$" parent-line)))))
+
+(defn- rewrite-jolt-pins
+  "Rewrites `current` to `new-pin` on every line found by `find-re` that passes `pin-line?`.
+  Returns the root loc, or nil after logging an error when no line was rewritten.
+  When no line holds `current` but a matching line already holds `new-pin`, an earlier
+  duplicate dep's pass did the rewrite, so that counts as done."
+  [loc dep find-re pin-line?]
+  (let [current (:version dep)
+        new-pin (u.jolt-pin/format-pin current (:latest-version dep))
+        rewritten? (atom false)
+        already-done? (atom false)
+        root (loop [loc loc]
+               (if-let [loc (ri.zip/find-next-string loc #(re-seq find-re %))]
+                 (let [line (zip/node loc)
+                       pin? (pin-line? loc)
+                       rewrite? (and pin? (u.jolt-pin/contains-literal? line current))]
+                   (when (and pin? (u.jolt-pin/contains-literal? line new-pin))
+                     (reset! already-done? true))
+                   (when rewrite?
+                     (reset! rewritten? true))
+                   (recur (cond-> loc
+                            rewrite?
+                            (ri.zip/update #(u.jolt-pin/replace-literal % current new-pin))
+
+                            :always
+                            (ri.zip/next))))
+                 (ri.zip/move-to-root loc)))]
+    (if (or @rewritten? @already-done?)
+      root
+      (log/error (format "%s: Could not rewrite the pin '%s' in %s. The form is not supported, so update it by hand."
+                         (:name dep) current (:file dep))))))
+
 (defmethod upgrade-dep "jlt-commons/setup-jolt"
   [loc version-checked-dep]
-  (let [current (:version version-checked-dep)
-        new-pin (u.jolt-pin/format-pin current (:latest-version version-checked-dep))]
-    (loop [loc loc]
-      (if-let [loc (ri.zip/find-next-string loc #(re-seq #"^\s*version\s*:" %))]
-        (recur (cond-> loc
-                 (and (setup-jolt-step? loc)
-                      (str/includes? (zip/node loc) current))
-                 (ri.zip/update #(u.jolt-pin/replace-literal % current new-pin))
-
-                 :always
-                 (ri.zip/next)))
-        (ri.zip/move-to-root loc)))))
+  (rewrite-jolt-pins loc version-checked-dep #"^\s*version\s*:" setup-jolt-step?))
 
 (defmethod upgrade-dep "jolt-env-pin"
   [loc version-checked-dep]
-  (let [current (:version version-checked-dep)
-        new-pin (u.jolt-pin/format-pin current (:latest-version version-checked-dep))
-        key-re (re-pattern (str "^\\s*" (Pattern/quote (get-in version-checked-dep [:extra :env-key])) "\\s*:"))]
-    (loop [loc loc]
-      (if-let [loc (ri.zip/find-next-string loc #(re-seq key-re %))]
-        (recur (cond-> loc
-                 (str/includes? (zip/node loc) current)
-                 (ri.zip/update #(u.jolt-pin/replace-literal % current new-pin))
-
-                 :always
-                 (ri.zip/next)))
-        (ri.zip/move-to-root loc)))))
+  (let [key-re (re-pattern (str "^\\s*" (Pattern/quote (get-in version-checked-dep [:extra :env-key])) "\\s*:"))]
+    (rewrite-jolt-pins loc version-checked-dep key-re env-child?)))
 
 (defmethod upgrade-dep "DeLaGuardo/setup-graalvm"
   [loc version-checked-dep]

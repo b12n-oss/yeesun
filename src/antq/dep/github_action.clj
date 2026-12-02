@@ -12,8 +12,7 @@
 
 (def ^:private detect-functions
   [d.gha.uses/detect
-   d.gha.third-party/detect
-   d.gha.jolt-env/detect])
+   d.gha.third-party/detect])
 
 (defn- detect-deps
   [form]
@@ -33,6 +32,16 @@
 (defn get-type
   [dep]
   (get-in dep [:extra const.gh-action/type-key]))
+
+(defn- env-maps
+  "The `env:` maps that count as Jolt pins: workflow, job and step level, and the
+  steps of a composite action. Matrix entries, `with:` maps and the like do not."
+  [parsed]
+  (let [step-envs (fn [body] (keep :env (:steps body)))]
+    (concat (keep :env [parsed])
+            (mapcat (fn [[_ job]] (concat (keep :env [job]) (step-envs job)))
+                    (:jobs parsed))
+            (step-envs (:runs parsed)))))
 
 (defn extract-deps
   [file-path file-content-str]
@@ -59,6 +68,9 @@
                       (swap! deps concat deps*))
                     form)
                   (:runs parsed))
+    ;; Jolt env pins
+    (doseq [env (env-maps parsed)]
+      (swap! deps concat (d.gha.jolt-env/detect env)))
     (map #(complete-dep % file-path file-content-str)
          @deps)))
 

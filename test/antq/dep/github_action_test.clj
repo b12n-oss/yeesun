@@ -138,3 +138,12 @@
 (t/deftest load-deps-non-named-keys-test
   (let [deps (sut/load-deps "test/resources/dep/test_github_action_odd_keys.yml")]
     (t/is (empty? (filter #(= "jolt-lang/jolt" (:name %)) deps)))))
+
+(t/deftest load-deps-jolt-env-scoped-test
+  (let [deps (->> (sut/load-deps "test/resources/dep/test_github_action_jolt_env_scoped.yml")
+                  (filter #(= "jolt-lang/jolt" (:name %))))]
+    (t/testing "only env maps count: workflow, job and step level"
+      (t/is (= 2 (count deps)))
+      (t/is (every? #(= "0.8.24" (:version %)) deps)))
+    (t/testing "matrix.include entries and with: maps are not pins"
+      (t/is (every? #(= const.gh-action/jolt-env-pin-type (sut/get-type %)) deps)))))

@@ -198,3 +198,60 @@
               #{{:name "greglook/cljstyle" :version {:- "7" :+ "9.0.0"}}
                 {:name "greglook/cljstyle" :version {:- "-7" :+ "9.0.0"}}})
              (h/diff-deps from-deps to-deps))))))
+
+(defn- resource-dep
+  [resource version type extra]
+  (r/map->Dependency {:project :github-action
+                      :type :github-tag
+                      :name "jolt-lang/jolt"
+                      :version version
+                      :latest-version "v0.8.32"
+                      :file (io/resource resource)
+                      :extra (assoc extra const.gh-action/type-key type)}))
+
+(t/deftest upgrade-env-pin-only-env-lines-test
+  (let [path "dep/test_github_action_jolt_env_scoped.yml"
+        original (slurp (io/resource path))
+        result (upgrade/upgrader (resource-dep path "0.8.24" const.gh-action/jolt-env-pin-type
+                                               {:env-key "JOLT_VERSION"}))
+        expected (-> original
+                     (str/replace "env:\n  JOLT_VERSION: \"0.8.24\"" "env:\n  JOLT_VERSION: \"0.8.32\"")
+                     (str/replace "env:\n          JOLT_VERSION: \"0.8.24\"" "env:\n          JOLT_VERSION: \"0.8.32\""))]
+    (t/is (not= original result))
+    (t/testing "workflow and step env pins are rewritten, matrix.include and with: lines are not"
+      (t/is (= expected result)))))
+
+(t/deftest upgrade-unrewritable-forms-test
+  (let [path "dep/test_github_action_jolt_unrewritable.yml"
+        original (slurp (io/resource path))]
+    (doseq [[label dep] {"flow-style env"
+                         (resource-dep path "0.8.24" const.gh-action/jolt-env-pin-type {:env-key "JOLT_VERSION"})
+                         "quoted env key"
+                         (resource-dep path "0.8.23" const.gh-action/jolt-env-pin-type {:env-key "JOLT_VERSION"})
+                         "with: before uses:"
+                         (resource-dep path "0.8.22" const.gh-action/setup-jolt-type {})
+                         "quoted uses"
+                         (resource-dep path "0.8.21" const.gh-action/setup-jolt-type {})
+                         "yaml float 0.10 read as 0.1"
+                         (resource-dep path "0.1" const.gh-action/setup-jolt-type {})}]
+      (t/testing label
+        (let [{:keys [ret logged]} (h/with-log-capture (upgrade/upgrader dep))]
+          (t/is (nil? ret))
+          (t/is (= [:error] (map :level logged)))
+          (t/is (str/includes? (:msg (first logged)) "test_github_action_jolt_unrewritable.yml"))
+          (t/is (str/includes? (:msg (first logged)) (str "'" (:version dep) "'"))))))
+    (t/is (= original (slurp (io/resource path))))))
+
+(t/deftest upgrade-already-rewritten-duplicate-test
+  (h/with-temp-file
+   [temp-file (slurp (io/resource "dep/test_github_action_jolt_duplicates.yml"))]
+   (let [dep (resource-dep "dep/test_github_action_jolt_duplicates.yml" "0.8.24"
+                           const.gh-action/jolt-env-pin-type {:env-key "JOLT_VERSION"})
+         dep (assoc dep :file temp-file)
+         first-pass (upgrade/upgrader dep)]
+     (t/is (not (str/includes? first-pass "0.8.24")))
+     (spit temp-file first-pass)
+     (t/testing "a later duplicate finds the line already holding the new pin: success, not a no-op failure"
+       (let [{:keys [ret logged]} (h/with-log-capture (upgrade/upgrader dep))]
+         (t/is (= first-pass ret))
+         (t/is (empty? logged)))))))

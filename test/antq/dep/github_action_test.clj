@@ -106,3 +106,18 @@
                      (mapcat #(sut/load-deps (:file %)))
                      (mapv :file)
                      set))))
+
+(t/deftest load-deps-jolt-test
+  (let [deps (->> (sut/load-deps "test/resources/dep/test_github_action_jolt.yml")
+                  (filter #(= "jolt-lang/jolt" (:name %))))]
+    (t/is (= 2 (count deps)))
+    (t/is (match? (m/in-any-order
+                   [{:name "jolt-lang/jolt"
+                     :version "0.8.27"
+                     :type :github-tag
+                     :extra {const.gh-action/type-key "jlt-commons/setup-jolt"}}
+                    {:name "jolt-lang/jolt"
+                     :version "v0.8.25"
+                     :type :github-tag
+                     :extra {const.gh-action/type-key "jlt-commons/setup-jolt"}}])
+                  deps))))

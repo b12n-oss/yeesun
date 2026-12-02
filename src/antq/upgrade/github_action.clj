@@ -5,8 +5,10 @@
    [antq.log :as log]
    [antq.upgrade :as upgrade]
    [antq.util.git :as u.git]
+   [antq.util.jolt-pin :as u.jolt-pin]
    [antq.util.zip :as u.zip]
    [clojure.string :as str]
+   [clojure.zip :as zip]
    [rewrite-indented.zip :as ri.zip]))
 
 (defn- update-action-version
@@ -108,6 +110,27 @@
                :always
                (ri.zip/next)))
       (ri.zip/move-to-root loc))))
+
+;; True only when the nearest previous `uses:` line is a setup-jolt step.
+(defn- setup-jolt-step?
+  [loc]
+  (when-let [uses-loc (ri.zip/find-previous-string loc #(re-seq #"uses\s*:" %))]
+    ((action? const.gh-action/setup-jolt-type) (first (zip/node uses-loc)))))
+
+(defmethod upgrade-dep "jlt-commons/setup-jolt"
+  [loc version-checked-dep]
+  (let [current (:version version-checked-dep)
+        new-pin (u.jolt-pin/format-pin current (:latest-version version-checked-dep))]
+    (loop [loc loc]
+      (if-let [loc (ri.zip/find-next-string loc #(re-seq #"^\s*version\s*:" %))]
+        (recur (cond-> loc
+                 (and (setup-jolt-step? loc)
+                      (str/includes? (zip/node loc) current))
+                 (ri.zip/update #(u.jolt-pin/replace-literal % current new-pin))
+
+                 :always
+                 (ri.zip/next)))
+        (ri.zip/move-to-root loc)))))
 
 (defmethod upgrade-dep "DeLaGuardo/setup-graalvm"
   [loc version-checked-dep]

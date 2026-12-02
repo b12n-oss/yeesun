@@ -9,6 +9,7 @@
    [antq.upgrade.github-action]
    [antq.util.git :as u.git]
    [clojure.java.io :as io]
+   [clojure.string :as str]
    [clojure.test :as t]
    [matcher-combinators.matchers :as m]
    [matcher-combinators.test]))
@@ -63,6 +64,36 @@
                       :latest-version "9.0.0"
                       :file (io/resource "dep/test_github_action_third_party.yml")
                       :extra {const.gh-action/type-key "0918nobita/setup-cljstyle"}}))
+
+(defn- jolt-dep
+  [version]
+  (r/map->Dependency {:project :github-action
+                      :type :github-tag
+                      :name "jolt-lang/jolt"
+                      :version version
+                      :latest-version "v0.8.32"
+                      :file (io/resource "dep/test_github_action_jolt.yml")
+                      :extra {const.gh-action/type-key "jlt-commons/setup-jolt"}}))
+
+(defn- count-of
+  [s sub]
+  (count (re-seq (re-pattern (java.util.regex.Pattern/quote sub)) s)))
+
+(t/deftest upgrade-setup-jolt-test
+  (let [result (upgrade/upgrader (jolt-dep "0.8.27"))]
+    (t/is (= 1 (count-of result "version: \"0.8.32\"")))
+    (t/is (str/includes? result "java-version: \"0.8.27\""))
+    (t/is (str/includes? result "version: v0.8.25"))
+    (t/testing "upgrade-setup-jolt-other-action-test: some/other step is untouched"
+      (t/is (str/includes? result "- uses: some/other@v1\n        with:\n          version: \"0.8.27\"")))))
+
+(t/deftest upgrade-setup-jolt-two-steps-test
+  (let [result (upgrade/upgrader (jolt-dep "v0.8.25"))]
+    (t/is (str/includes? result "version: v0.8.32"))
+    (t/is (str/includes? result "version: \"0.8.27\""))
+    (t/is (not (str/includes? result "v0.8.25")))
+    (t/testing "upgrade-setup-jolt-other-action-test: some/other step is untouched"
+      (t/is (str/includes? result "- uses: some/other@v1\n        with:\n          version: \"0.8.27\"")))))
 
 (t/deftest upgrade-dep-test
   (t/testing "supported"

@@ -3,6 +3,7 @@
    [antq.constant.github-action :as const.gh-action]
    [antq.record :as r]
    [antq.util.dep :as u.dep]
+   [antq.util.jolt-pin :as u.jolt-pin]
    [clojure.string :as str]))
 
 (defmulti detect
@@ -98,3 +99,13 @@
        :version v
        :type :github-tag
        :extra {const.gh-action/type-key "0918nobita/setup-cljstyle"}})]))
+
+(defmethod detect "jlt-commons/setup-jolt"
+  [form]
+  (when-some [v (some-> (get-in form [:with :version]) str)]
+    (when (u.jolt-pin/literal? v)
+      [(r/map->Dependency
+        {:name const.gh-action/jolt-name
+         :version v
+         :type :github-tag
+         :extra {const.gh-action/type-key const.gh-action/setup-jolt-type}})])))

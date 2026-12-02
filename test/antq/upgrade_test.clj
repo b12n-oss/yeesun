@@ -1,5 +1,6 @@
 (ns antq.upgrade-test
   (:require
+   [antq.constant.github-action :as const.gh-action]
    [antq.record :as r]
    [antq.report :as report]
    [antq.test-helper :as h]
@@ -137,3 +138,34 @@
                         (sut/upgrade! [dep] {:force false}))))))
 
       (t/is (= "afterLATEST" (slurp temp1))))))
+
+(t/deftest jolt-upgradable?-test
+  (t/are [expected dep] (= expected (sut/jolt-upgradable? dep))
+    true {:project :github-action :name "jolt-lang/jolt"
+          :extra {const.gh-action/type-key "jolt-env-pin"}}
+    true {:project :github-action :name "jolt-lang/jolt"
+          :extra {const.gh-action/type-key "jlt-commons/setup-jolt"}}
+    false {:project :github-action :name "jolt-lang/jolt"
+           :extra {const.gh-action/type-key "uses"}}
+    true {:project :clojure :type :git-tag-and-sha}
+    false {:project :clojure :type :git-sha}
+    false {:project :clojure :type :java}
+    false {:project :github-action :type :java :name "clj-kondo/clj-kondo"
+           :extra {const.gh-action/type-key "DeLaGuardo/setup-clj-kondo"}}))
+
+(t/deftest upgrade-jolt-option-test
+  (let [java-dep (r/map->Dependency {:project :clojure :type :java :name "java-dep"
+                                     :version "1" :latest-version "2" :file (first temp-files)})
+        tagged-git-dep (r/map->Dependency {:project :clojure :type :git-tag-and-sha :name "tagged-git-dep"
+                                           :version "v1" :latest-version "v2" :file (second temp-files)})
+        names (fn [result k] (set (map :name (get result k))))]
+    (with-redefs [sut/upgrader (fn [_] "x")
+                  spit (fn [& _])]
+      (t/testing "with :jolt, non-Jolt deps are held back"
+        (let [result (sut/upgrade! [java-dep tagged-git-dep] {:jolt true :force true :reporter "edn"})]
+          (t/is (= #{"tagged-git-dep"} (names result true)))
+          (t/is (= #{"java-dep"} (names result false)))))
+      (t/testing "without :jolt, both are upgraded"
+        (let [result (sut/upgrade! [java-dep tagged-git-dep] {:force true :reporter "edn"})]
+          (t/is (= #{"java-dep" "tagged-git-dep"} (names result true)))
+          (t/is (= #{} (names result false))))))))

@@ -197,6 +197,10 @@
                           :opts {:no-diff true}})
                     (sut/parse-args ["--no-diff"]))))
 
+    (t/testing "--jolt"
+      (t/is (match? (res {:opts {:jolt true}})
+                    (sut/parse-args ["--jolt"]))))
+
     (t/testing "all opts - all valid"
       (t/is (match? (res {:opts {:exclude ["art1" "art2@1.2.3" "art7"]
                                  :focus ["art3" "art4"]

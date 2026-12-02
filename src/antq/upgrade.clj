@@ -1,5 +1,6 @@
 (ns ^:no-doc antq.upgrade
   (:require
+   [antq.constant.github-action :as const.gh-action]
    [antq.dep.github-action :as dep.gh-action]
    [antq.download :as download]
    [antq.log :as log]
@@ -70,6 +71,19 @@
         (assoc dep :latest-version cooldown-version))
     dep))
 
+(defn jolt-upgradable?
+  "True for the deps `--jolt` may change: Jolt pins in GitHub Actions workflows
+  and tagged git deps."
+  [dep]
+  (boolean
+   (case (:project dep)
+     :github-action (and (= const.gh-action/jolt-name (:name dep))
+                         (contains? #{const.gh-action/setup-jolt-type
+                                      const.gh-action/jolt-env-pin-type}
+                                    (dep.gh-action/get-type dep)))
+     :clojure (= :git-tag-and-sha (:type dep))
+     false)))
+
 (defn upgrade!
   "Return a map as follows.
   {true [upgraded-deps] false [non-upgraded deps]}"
@@ -88,7 +102,9 @@
 
     (let [upgrade-result (group-by
                           (fn [dep]
-                            (if (confirm dep force?)
+                            (if (and (or (not (:jolt options))
+                                         (jolt-upgradable? dep))
+                                     (confirm dep force?))
                               (if-let [upgraded-content (upgrader dep)]
                                 (do (report/upgraded-dep dep options)
                                     (spit (:file dep) upgraded-content)

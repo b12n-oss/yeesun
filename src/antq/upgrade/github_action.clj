@@ -132,6 +132,21 @@
                  (ri.zip/next)))
         (ri.zip/move-to-root loc)))))
 
+(defmethod upgrade-dep "jolt-env-pin"
+  [loc version-checked-dep]
+  (let [current (:version version-checked-dep)
+        new-pin (u.jolt-pin/format-pin current (:latest-version version-checked-dep))
+        key-re (re-pattern (str "^\\s*" (java.util.regex.Pattern/quote (get-in version-checked-dep [:extra :env-key])) "\\s*:"))]
+    (loop [loc loc]
+      (if-let [loc (ri.zip/find-next-string loc #(re-seq key-re %))]
+        (recur (cond-> loc
+                 (str/includes? (zip/node loc) current)
+                 (ri.zip/update #(u.jolt-pin/replace-literal % current new-pin))
+
+                 :always
+                 (ri.zip/next)))
+        (ri.zip/move-to-root loc)))))
+
 (defmethod upgrade-dep "DeLaGuardo/setup-graalvm"
   [loc version-checked-dep]
   (loop [loc loc]

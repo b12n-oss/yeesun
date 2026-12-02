@@ -1,6 +1,7 @@
 (ns ^:no-doc antq.dep.github-action
   (:require
    [antq.constant.github-action :as const.gh-action]
+   [antq.dep.github-action.jolt-env :as d.gha.jolt-env]
    [antq.dep.github-action.matrix :as d.gha.matrix]
    [antq.dep.github-action.third-party :as d.gha.third-party]
    [antq.dep.github-action.uses :as d.gha.uses]
@@ -11,7 +12,8 @@
 
 (def ^:private detect-functions
   [d.gha.uses/detect
-   d.gha.third-party/detect])
+   d.gha.third-party/detect
+   d.gha.jolt-env/detect])
 
 (defn- detect-deps
   [form]
@@ -45,6 +47,12 @@
                              (swap! deps concat)))
                       form)
                     job-body))
+    ;; workflow-level env
+    (walk/prewalk (fn [form]
+                    (when-let [deps* (seq (detect-deps form))]
+                      (swap! deps concat deps*))
+                    form)
+                  (:env parsed))
     ;; composite action
     (walk/prewalk (fn [form]
                     (when-let [deps* (seq (detect-deps form))]

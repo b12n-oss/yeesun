@@ -121,3 +121,16 @@
                      :type :github-tag
                      :extra {const.gh-action/type-key "jlt-commons/setup-jolt"}}])
                   deps))))
+
+(t/deftest load-deps-jolt-env-test
+  (let [deps (->> (sut/load-deps "test/resources/dep/test_github_action_jolt_env.yml")
+                  (filter #(= "jolt-lang/jolt" (:name %))))]
+    (t/is (= 3 (count deps)))
+    (t/is (match? (m/in-any-order
+                   [{:version "0.8.24"
+                     :extra {const.gh-action/type-key "jolt-env-pin" :env-key "JOLT_VERSION"}}
+                    {:version "v0.8.28"
+                     :extra {const.gh-action/type-key "jolt-env-pin" :env-key "TOOLS_JOLT_VERSION"}}
+                    {:version "0.8.27"
+                     :extra {const.gh-action/type-key "jolt-env-pin" :env-key "JOLT_VERSION"}}])
+                  deps))))

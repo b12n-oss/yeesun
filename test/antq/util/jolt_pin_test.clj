@@ -22,3 +22,13 @@
            (sut/replace-literal "  version: \"0.8.27\" # was 0.8.27" "0.8.27" "0.8.32")))
   (t/is (= "x: 10.8.27"
            (sut/replace-literal "x: 10.8.27" "0.8.27" "0.8.32"))))
+
+(t/deftest env-value->literal-test
+  (t/are [expected s] (= expected (sut/env-value->literal s))
+    "0.8.24" "0.8.24"
+    "v0.8.25" "v0.8.25"
+    "v0.8.24" "${{ inputs.jolt-version || 'v0.8.24' }}"
+    "0.8.28" "${{ vars.TOOLS_JOLT_VERSION || '0.8.28' }}"
+    nil "${{ needs.x.outputs.version }}"
+    nil "latest"
+    nil nil))

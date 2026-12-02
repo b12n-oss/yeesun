@@ -95,6 +95,30 @@
     (t/testing "upgrade-setup-jolt-other-action-test: some/other step is untouched"
       (t/is (str/includes? result "- uses: some/other@v1\n        with:\n          version: \"0.8.27\"")))))
 
+(defn- jolt-env-dep
+  [version env-key]
+  (r/map->Dependency {:project :github-action
+                      :type :github-tag
+                      :name "jolt-lang/jolt"
+                      :version version
+                      :latest-version "v0.8.32"
+                      :file (io/resource "dep/test_github_action_jolt_env.yml")
+                      :extra {const.gh-action/type-key const.gh-action/jolt-env-pin-type
+                              :env-key env-key}}))
+
+(t/deftest upgrade-env-pin-test
+  (let [result (upgrade/upgrader (jolt-env-dep "0.8.24" "JOLT_VERSION"))]
+    (t/is (str/includes? result "  JOLT_VERSION: ${{ inputs.jolt-version || '0.8.32' }} # was 0.8.24 before"))
+    (t/is (str/includes? result "  OTHER_VERSION: \"0.8.24\""))))
+
+(t/deftest upgrade-env-pin-comment-test
+  (let [result (upgrade/upgrader (jolt-env-dep "0.8.24" "JOLT_VERSION"))]
+    (t/is (str/includes? result "# was 0.8.24 before"))))
+
+(t/deftest upgrade-env-pin-v-prefix-test
+  (let [result (upgrade/upgrader (jolt-env-dep "v0.8.28" "TOOLS_JOLT_VERSION"))]
+    (t/is (str/includes? result "${{ vars.TOOLS_JOLT_VERSION || 'v0.8.32' }}"))))
+
 (t/deftest upgrade-dep-test
   (t/testing "supported"
     (let [from-deps (->> (:file dummy-dep)

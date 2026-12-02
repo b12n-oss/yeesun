@@ -34,3 +34,13 @@
                new
                (subs tail (.end m)))
           line)))))
+
+(defn env-value->literal
+  "Returns the version literal of a workflow env value, or nil.
+  Accepts a bare literal or a `${{ ... || 'literal' }}` expression."
+  [s]
+  (when (string? s)
+    (let [trimmed (str/trim s)]
+      (if (re-matches #"v?\d+\.\d+\.\d+" trimmed)
+        trimmed
+        (second (re-matches #"\$\{\{.*\|\|\s*'(v?\d+\.\d+\.\d+)'\s*\}\}" trimmed))))))

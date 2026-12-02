@@ -1,0 +1,12 @@
+name: dummy
+on: push
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - 1: a
+            true: b
+    steps:
+      - run: echo hi

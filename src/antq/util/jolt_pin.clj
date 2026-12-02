@@ -43,4 +43,4 @@
     (let [trimmed (str/trim s)]
       (if (re-matches #"v?\d+\.\d+\.\d+" trimmed)
         trimmed
-        (second (re-matches #"\$\{\{.*\|\|\s*'(v?\d+\.\d+\.\d+)'\s*\}\}" trimmed))))))
+        (second (re-matches #"\$\{\{\s*(?:inputs|vars)\.[\w-]+\s*\|\|\s*'(v?\d+\.\d+\.\d+)'\s*\}\}" trimmed))))))

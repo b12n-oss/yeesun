@@ -134,3 +134,7 @@
                     {:version "0.8.27"
                      :extra {const.gh-action/type-key "jolt-env-pin" :env-key "JOLT_VERSION"}}])
                   deps))))
+
+(t/deftest load-deps-non-named-keys-test
+  (let [deps (sut/load-deps "test/resources/dep/test_github_action_odd_keys.yml")]
+    (t/is (empty? (filter #(= "jolt-lang/jolt" (:name %)) deps)))))

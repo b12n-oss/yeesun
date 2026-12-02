@@ -9,7 +9,9 @@
    [antq.util.zip :as u.zip]
    [clojure.string :as str]
    [clojure.zip :as zip]
-   [rewrite-indented.zip :as ri.zip]))
+   [rewrite-indented.zip :as ri.zip])
+  (:import
+   (java.util.regex Pattern)))
 
 (defn- update-action-version
   [new-version]
@@ -136,7 +138,7 @@
   [loc version-checked-dep]
   (let [current (:version version-checked-dep)
         new-pin (u.jolt-pin/format-pin current (:latest-version version-checked-dep))
-        key-re (re-pattern (str "^\\s*" (java.util.regex.Pattern/quote (get-in version-checked-dep [:extra :env-key])) "\\s*:"))]
+        key-re (re-pattern (str "^\\s*" (Pattern/quote (get-in version-checked-dep [:extra :env-key])) "\\s*:"))]
     (loop [loc loc]
       (if-let [loc (ri.zip/find-next-string loc #(re-seq key-re %))]
         (recur (cond-> loc

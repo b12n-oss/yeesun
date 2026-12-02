@@ -8,8 +8,8 @@
   [form]
   (when (map? form)
     (keep (fn [[k v]]
-            (let [env-key (name k)]
-              (when (re-matches #"(.*_)?JOLT_VERSION" env-key)
+            (let [env-key (when (or (keyword? k) (string? k)) (name k))]
+              (when (and env-key (re-matches #"(.*_)?JOLT_VERSION" env-key))
                 (when-some [literal (u.jolt-pin/env-value->literal (some-> v str))]
                   (r/map->Dependency
                    {:name const.gh-action/jolt-name

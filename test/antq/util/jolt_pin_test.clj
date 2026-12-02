@@ -30,5 +30,7 @@
     "v0.8.24" "${{ inputs.jolt-version || 'v0.8.24' }}"
     "0.8.28" "${{ vars.TOOLS_JOLT_VERSION || '0.8.28' }}"
     nil "${{ needs.x.outputs.version }}"
+    nil "${{ a }} ${{ b || '0.8.1' }}"
+    nil "${{ github.x == 'a' && '0.8.2' || '0.8.24' }}"
     nil "latest"
     nil nil))

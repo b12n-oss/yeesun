@@ -1,4 +1,4 @@
 {:deps {jolt-lang/nrepl {:git/url "https://github.com/jolt-lang/nrepl" :git/tag "v0.4.5" :git/sha "eb33e8b56fb6145d23c6e63f70151b0df7ada41f"}
-        net.b12n/phikun {:git/url "https://github.com/b12n-oss/phikun" :git/sha "f27b5cffcddb33764b90694be65f14a81b937ca7"}
+        example/sha-pinned {:git/url "https://github.com/example/sha-pinned" :git/sha "0123456789abcdef0123456789abcdef01234567"}
         selmer/selmer {:mvn/version "1.12.50"}
         no-such/lib {:git/url "https://github.com/b12n-oss/no-such-repo-xyz" :git/tag "v0.1.0" :git/sha "0000000000000000000000000000000000000000"}}}

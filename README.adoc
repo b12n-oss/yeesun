@@ -10,8 +10,8 @@
 
 Point out your outdated dependencies.
 
-yeesun is b12n-oss's fork of https://github.com/clj-commons/antq[antq] for Jolt projects.
-Run it with `clojure -Sdeps '{:deps {io.github.b12n-oss/yeesun {:git/sha "<sha>"}}}' -M -m antq.core`.
+yeesun is jlt-commons' fork of https://github.com/clj-commons/antq[antq] for Jolt projects.
+Run it with `clojure -Sdeps '{:deps {io.github.jlt-commons/yeesun {:git/sha "<sha>"}}}' -M -m antq.core`.
 
 {workflow-url}/test.yml[image:{workflow-url}/test.yml/badge.svg[GitHub Actions for test workflow]]
 {workflow-url}/lint.yml[image:{workflow-url}/lint.yml/badge.svg[GitHub Actions for lint workflow]]

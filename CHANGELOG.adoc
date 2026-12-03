@@ -31,6 +31,7 @@ We'll continue to publish releases to the existing `antq` maven coordinates http
 * Detect `JOLT_VERSION`-style workflow `env:` pins (a literal, or `${{ inputs.X || '0.8.24' }}` / `${{ vars.X || '0.8.24' }}`) as `jolt-lang/jolt`, and upgrade them in place.
 * New `--jolt` option: with `--upgrade`, change only `jolt-lang/jolt` pins and tag-pinned git deps in `deps.edn` and `bb.edn`, and report everything else without changing it.
 A Jolt pin that can't be rewritten in place is logged as an error and stays in the outdated set.
+* Fix: upgrading a GitHub Actions workflow no longer drops lines that dedent only part way after a deeper line, such as the body of an `if ...; then` whose condition spans a `\` continuation in a `run:` script, and keeps trailing whitespace on lines it doesn't change. The upstream parser (rewrite-indented 0.2.44) loses those lines, so the result is now written back onto the original text.
 
 === Minor Breaking
 * https://github.com/clj-commons/antq/issues/376[#376]: Discovering Gradle dependencies requires invoking `gradle` or `gradlew`, which can pose some risk.

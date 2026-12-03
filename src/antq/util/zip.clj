@@ -56,12 +56,45 @@
                   (str/replace content "\r\n" "\n")
                   content)
         z (ri.zip/of-string content)]
-    (with-meta z (-> z meta (assoc :antq/orig-eol orig-eol)))))
+    (with-meta z (-> z meta (assoc :antq/orig-eol orig-eol
+                                   :antq/orig-content content)))))
+
+(defn- lines [s] (str/split s #"\n" -1))
+
+(defn- align
+  "For each line of the parser's round trip, the index of the original line
+  it came from, or nil when one can't be matched. The round trip keeps a
+  subsequence of the lines in order, with trailing whitespace dropped."
+  [base orig]
+  (loop [[b & bs :as all] base, j 0, acc []]
+    (cond
+      (empty? all) acc
+      (>= j (count orig)) nil
+      (= (str/trimr b) (str/trimr (nth orig j))) (recur bs (inc j) (conj acc j))
+      :else (recur all (inc j) acc))))
+
+(defn- reconcile
+  "rewrite-indented drops lines that dedent only part way after a deeper line
+  (a shell `\\` continuation in a `run:` block, say) and strips trailing
+  whitespace. Upgraders replace lines one for one, so carry each changed line
+  of `s` back onto `orig` and keep every other original line as it was.
+  Returns `s` when the shapes don't line up."
+  [orig s]
+  (let [base (lines (ri.zip/root-string (ri.zip/of-string orig)))
+        new  (lines s)
+        idx  (when (= (count base) (count new)) (align base (lines orig)))]
+    (if idx
+      (str/join "\n" (reduce (fn [out [i j]]
+                               (if (= (nth base i) (nth new i)) out (assoc out j (nth new i))))
+                             (lines orig)
+                             (map-indexed vector idx)))
+      s)))
 
 (defn root-indented-string
   [loc]
-  (let [orig-eol (-> loc move-to-root meta :antq/orig-eol)
+  (let [{:antq/keys [orig-eol orig-content]} (-> loc move-to-root meta)
         s (ri.zip/root-string loc)
+        s (if (and s orig-content) (reconcile orig-content s) s)
         new-eol (when s (re-find #"\r\n|\r|\n" s))]
     (cond
       (and orig-eol new-eol (os/windows?))

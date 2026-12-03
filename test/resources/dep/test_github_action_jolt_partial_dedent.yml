@@ -1,0 +1,21 @@
+name: partial-dedent
+on: [push]
+env:
+  JOLT_VERSION: ${{ inputs.jolt-version || '0.8.24' }}
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          if grep -q foo a.txt \
+               | grep -v bar; then
+            echo "kept"
+            exit 1
+          fi
+          for attempt in 1 2 3; do
+            if curl -sSfL https://example.com \
+                 -o out; then
+              break
+            fi
+          done   
+          echo after

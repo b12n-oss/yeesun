@@ -12,6 +12,7 @@ Point out your outdated dependencies.
 
 yeesun is jlt-commons' fork of https://github.com/clj-commons/antq[antq] for Jolt projects.
 Run it with `clojure -Sdeps '{:deps {io.github.jlt-commons/yeesun {:git/sha "<sha>"}}}' -M -m antq.core`.
+The https://github.com/jlt-commons/ci-builds[ci-builds] `bump` sweep runs it with <<opt-jolt,`--jolt`>> to open one reviewed pull request per opted-in project.
 
 {workflow-url}/test.yml[image:{workflow-url}/test.yml/badge.svg[GitHub Actions for test workflow]]
 {workflow-url}/lint.yml[image:{workflow-url}/lint.yml/badge.svg[GitHub Actions for lint workflow]]

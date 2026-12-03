@@ -1,5 +1,6 @@
 (ns ^:no-doc antq.util.zip
   (:require
+   [antq.log :as log]
    [antq.util.file :as u.file]
    [antq.util.os :as os]
    [clojure.string :as str]
@@ -57,9 +58,18 @@
                   content)
         z (ri.zip/of-string content)]
     (with-meta z (-> z meta (assoc :antq/orig-eol orig-eol
-                                   :antq/orig-content content)))))
+                                   :antq/orig-content content
+                                   :antq/file (str f))))))
 
 (defn- lines [s] (str/split s #"\n" -1))
+
+(defn- lf
+  "rewrite-indented emits \\r\\n on Windows. Compare and rebuild with \\n
+  only; root-indented-string restores the file's own ending afterwards."
+  [s]
+  (str/replace s "\r\n" "\n"))
+
+(defn- indented-round-trip [s] (lf (ri.zip/root-string (ri.zip/of-string s))))
 
 (defn- align
   "For each line of the parser's round trip, the index of the original line
@@ -78,23 +88,29 @@
   (a shell `\\` continuation in a `run:` block, say) and strips trailing
   whitespace. Upgraders replace lines one for one, so carry each changed line
   of `s` back onto `orig` and keep every other original line as it was.
-  Returns `s` when the shapes don't line up."
-  [orig s]
-  (let [base (lines (ri.zip/root-string (ri.zip/of-string orig)))
+  Returns nil after logging an error when that can't be done safely: the
+  line counts differ, the lines can't be aligned, or the result doesn't parse
+  back to `s`."
+  [orig s file]
+  (let [s    (lf s)
+        base (lines (indented-round-trip orig))
         new  (lines s)
-        idx  (when (= (count base) (count new)) (align base (lines orig)))]
-    (if idx
-      (str/join "\n" (reduce (fn [out [i j]]
-                               (if (= (nth base i) (nth new i)) out (assoc out j (nth new i))))
-                             (lines orig)
-                             (map-indexed vector idx)))
-      s)))
+        idx  (when (= (count base) (count new)) (align base (lines orig)))
+        out  (when idx
+               (str/join "\n" (reduce (fn [out [i j]]
+                                        (if (= (nth base i) (nth new i)) out (assoc out j (nth new i))))
+                                      (lines orig)
+                                      (map-indexed vector idx))))]
+    (if (and out (= s (indented-round-trip out)))
+      out
+      (log/error (format "%s: Could not rewrite it without losing lines the YAML parser can't read, so it was left unchanged. Update it by hand."
+                         file)))))
 
 (defn root-indented-string
   [loc]
-  (let [{:antq/keys [orig-eol orig-content]} (-> loc move-to-root meta)
+  (let [{:antq/keys [orig-eol orig-content file]} (-> loc move-to-root meta)
         s (ri.zip/root-string loc)
-        s (if (and s orig-content) (reconcile orig-content s) s)
+        s (if (and s orig-content) (reconcile orig-content s file) s)
         new-eol (when s (re-find #"\r\n|\r|\n" s))]
     (cond
       (and orig-eol new-eol (os/windows?))
